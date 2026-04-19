@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>广告投放看板</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", Roboto, sans-serif;
+  background: #f3f5f9;
+  color: #222;
+  font-size: 13px;
+}
+.container { max-width: 1600px; margin: 0 auto; padding: 16px; }
+
+/* Header */
+.header {
+  background: linear-gradient(135deg, #1f3864 0%, #2f5496 100%);
+  color: #fff;
+  padding: 18px 24px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.header h1 { font-size: 20px; font-weight: 600; }
+.header .sub { font-size: 13px; opacity: 0.85; }
+
+/* Filter bar */
+.filterbar {
+  background: #fff;
+  border-radius: 8px;
+  padding: 14px 18px;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.filter-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.filter-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.filter-label {
+  color: #666;
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 40px;
+}
+.chip {
+  display: inline-block;
+  padding: 4px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 14px;
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+  color: #666;
+  background: #fff;
+  transition: all 0.15s;
+}
+.chip.active {
+  background: #2f5496;
+  color: #fff;
+  border-color: #2f5496;
+}
+.chip:hover { border-color: #2f5496; }
+.btn-reset {
+  margin-left: auto;
+  padding: 4px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 14px;
+  background: #fff;
+  font-size: 12px;
+  cursor: pointer;
+  color: #666;
+}
+.btn-reset:hover { border-color: #ef4444; color: #ef4444; }
+
+/* KPI cards */
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.kpi {
+  background: #fff;
+  padding: 14px 14px;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  position: relative;
+  cursor: help;
+}
+.kpi .label { color: #888; font-size: 12px; margin-bottom: 6px; }
+.kpi .value {
+  font-size: 22px;
+  font-weight: 600;
+  color: #1f3864;
+  line-height: 1.1;
+}
+.kpi .hint {
+  color: #aaa;
+  font-size: 10px;
+  margin-top: 4px;
+}
+.kpi[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #222;
+  color: #fff;
+  padding: 5px 9px;
+  border-radius: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+  z-index: 10;
+}
+.kpi[data-tip]:hover::after { opacity: 0.95; }
+
+/* Charts grid */
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.panel {
+  background: #fff;
+  border-radius: 8px;
+  padding: 14px 18px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+.panel-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.panel-sub { color: #999; font-size: 11px; font-weight: normal; }
+.chart { width: 100%; height: 360px; }
+
+/* Tab table */
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid #e5e7eb;
+  margin-bottom: 10px;
+}
+.tab {
+  padding: 6px 14px;
+  cursor: pointer;
+  color: #666;
+  font-size: 13px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.tab.active { color: #2f5496; font-weight: 600; border-bottom-color: #2f5496; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+th {
+  text-align: left;
+  padding: 8px;
+  color: #666;
+  background: #f7f8fa;
+  font-weight: 600;
+  border-bottom: 1px solid #e5e7eb;
+  white-space: nowrap;
+}
+td {
+  padding: 7px 8px;
+  border-bottom: 1px solid #f0f1f5;
+  vertical-align: middle;
+}
+tr:hover td { background: #f9fafc; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  color: #fff;
+}
+.tag-android { background: #43a047; }
+.tag-ios { background: #1e88e5; }
+.tag-投放负责 { background: #6366f1; }
+.tag-设计负责 { background: #f59e0b; }
+.tag-MAI { background: #64748b; }
+.tag-AEO { background: #0ea5e9; }
+.tag-other { background: #94a3b8; }
+
+.note {
+  color: #999;
+  font-size: 11px;
+  margin-top: 4px;
+}
+.country-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #e5e7eb;
+}
+.country-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 9px;
+  background: #f7f8fa;
+  border-radius: 12px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.15s;
+  border: 1px solid transparent;
+}
+.country-item:hover { background: #eef1f6; border-color: #d1d5db; }
+.country-item.active { background: #fef3c7; border-color: #f59e0b; }
+.country-item .ci-code { font-weight: 600; color: #334155; }
+.country-item .ci-roas { font-variant-numeric: tabular-nums; }
+.country-item .ci-roas.pos { color: #059669; }
+.country-item .ci-roas.neg { color: #9ca3af; }
+.country-item .ci-sp { color: #94a3b8; font-size: 10px; }
+.breadcrumb {
+  font-size: 11px;
+  color: #666;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.breadcrumb:hover { background: #f3f4f6; }
+.breadcrumb.active { color: #2f5496; font-weight: 600; }
+
+@media (max-width: 1200px) {
+  .kpi-row { grid-template-columns: repeat(4, 1fr); }
+  .grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 700px) {
+  .kpi-row { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div>
+      <h1>广告投放看板</h1>
+      <div class="sub" id="header-sub">Facebook × AppsFlyer · 2026-04-16 ~ 2026-04-19</div>
+    </div>
+    <div style="font-size:12px; opacity:0.85; text-align:right;">
+      <div>点击地图国家 / 柱图 / 饼图可联动筛选</div>
+      <div>所有筛选多选,可自由组合</div>
+    </div>
+  </div>
+
+  <div class="filterbar">
+    <div class="filter-row">
+      <div class="filter-group">
+        <span class="filter-label">组别</span>
+        <span class="chip active" data-dim="groups" data-val="投放负责">投放负责</span>
+        <span class="chip active" data-dim="groups" data-val="设计负责">设计负责</span>
+      </div>
+      <div class="filter-group">
+        <span class="filter-label">系统</span>
+        <span class="chip active" data-dim="systems" data-val="Android">Android</span>
+        <span class="chip active" data-dim="systems" data-val="iOS">iOS</span>
+      </div>
+      <div class="filter-group" id="goal-filter">
+        <span class="filter-label">目标</span>
+        <span class="chip active" data-dim="goals" data-val="MAI">MAI</span>
+        <span class="chip active" data-dim="goals" data-val="AEO">AEO</span>
+        <span class="chip active" data-dim="goals" data-val="MAI-Retargeting">Retargeting</span>
+        <span class="chip active" data-dim="goals" data-val="其他">其他</span>
+      </div>
+      <div class="filter-group" id="country-filter" style="display:none;">
+        <span class="filter-label">国家</span>
+        <span id="country-chips"></span>
+      </div>
+      <button class="btn-reset" id="btn-reset">重置筛选</button>
+    </div>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi" data-tip="FB 系列广告后台口径">
+      <div class="label">花费</div>
+      <div class="value" id="kpi-spend">—</div>
+      <div class="hint">FB Spend (USD)</div>
+    </div>
+    <div class="kpi" data-tip="AF Total attributions">
+      <div class="label">安装</div>
+      <div class="value" id="kpi-install">—</div>
+      <div class="hint">AF 归因安装</div>
+    </div>
+    <div class="kpi" data-tip="AF enter_server 唯一用户">
+      <div class="label">登录</div>
+      <div class="value" id="kpi-login">—</div>
+      <div class="hint">AF 进服人数</div>
+    </div>
+    <div class="kpi" data-tip="登录 / 安装">
+      <div class="label">登录率</div>
+      <div class="value" id="kpi-loginRate">—</div>
+      <div class="hint">login / install</div>
+    </div>
+    <div class="kpi" data-tip="AF purchase_value 收入">
+      <div class="label">收入</div>
+      <div class="value" id="kpi-revenue">—</div>
+      <div class="hint">AF Revenue (USD)</div>
+    </div>
+    <div class="kpi" data-tip="付费人数 / 安装">
+      <div class="label">付费率</div>
+      <div class="value" id="kpi-payRate">—</div>
+      <div class="hint">payers / install</div>
+    </div>
+    <div class="kpi" data-tip="AF 收入 / FB 花费">
+      <div class="label">ROAS</div>
+      <div class="value" id="kpi-roas">—</div>
+      <div class="hint">revenue / spend</div>
+    </div>
+    <div class="kpi" data-tip="AF 收入 / 安装数">
+      <div class="label">ARPU</div>
+      <div class="value" id="kpi-arpu">—</div>
+      <div class="hint">revenue / install</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="panel-title">
+        <span>地区分布</span>
+        <span class="panel-sub">按 AF 安装数染色 · 点击国家加入筛选</span>
+      </div>
+      <div id="chart-map" class="chart" style="height: 300px;"></div>
+      <div id="country-list" class="country-list"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">
+        <span>系统对比</span>
+        <span class="panel-sub">Android vs iOS · 点击柱联动筛选</span>
+      </div>
+      <div id="chart-system" class="chart"></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="panel-title">
+        <span>优化目标分布</span>
+        <span class="panel-sub">
+          <select id="pie-metric" style="font-size:11px; padding:2px 6px;">
+            <option value="spend">按花费</option>
+            <option value="af_revenue">按收入</option>
+            <option value="af_install">按安装</option>
+            <option value="cpi">按 CPI</option>
+            <option value="roas">按 ROAS</option>
+          </select>
+        </span>
+      </div>
+      <div id="chart-goal" class="chart"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">
+        <span>每日趋势</span>
+        <span class="panel-sub">AF 安装(柱) + AF 收入(线) · 按系统分色</span>
+      </div>
+      <div id="chart-daily" class="chart"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">
+      <span id="demo-title">性别分布 · FB 口径</span>
+      <span class="panel-sub">
+        <span class="breadcrumb active" id="demo-root">全部性别</span>
+        <span id="demo-crumb-arrow" style="display:none; color:#ccc;">&gt;</span>
+        <span class="breadcrumb" id="demo-sub" style="display:none;"></span>
+        <span style="margin-left:12px; color:#999;">点击性别柱可下钻到年龄分布</span>
+      </span>
+    </div>
+    <div id="chart-demo" class="chart" style="height: 320px;"></div>
+    <div class="note">数据来自 FB,安装数为 FB 归因(与 KPI 卡片的 AF 安装口径不同)</div>
+  </div>
+
+  <div class="panel">
+    <div class="tabs">
+      <div class="tab active" data-tab="campaign-top">系列 Top 10</div>
+      <div class="tab" data-tab="creative-top">素材 Top 10</div>
+      <div class="tab" data-tab="high-roas">高 ROAS Top 10</div>
+      <div class="tab" data-tab="low-eff">低效 Bottom 10</div>
+      <div class="tab" data-tab="country-all">国家明细</div>
+    </div>
+    <div id="table-wrap"></div>
+  </div>
+
+  <div class="note" style="margin-top:14px; text-align:center;">
+    数据截止 2026-04-19 · AF 归因窗口 LTV days cumulative
+  </div>
+</div>
+
+<script>
+const DATA = /*__DATA__*/;
+const GEOJSON = /*__GEOJSON__*/;
+
+/* ---------- State ---------- */
+const ALL_GROUPS = ["投放负责", "设计负责"];
+const ALL_SYSTEMS = ["Android", "iOS"];
+const ALL_GOALS = ["MAI", "AEO", "MAI-Retargeting", "其他"];
+
+const filters = {
+  groups: new Set(ALL_GROUPS),
+  systems: new Set(ALL_SYSTEMS),
+  goals: new Set(ALL_GOALS),
+  countries: new Set(),
+};
+
+let currentTab = "campaign-top";
+let pieMetric = "spend";
+let demoDrill = null;  // null = show gender; or {gender:"male"} for age drill-down
+
+/* ---------- Formatters ---------- */
+const fmtMoney = v => {
+  if (v === null || v === undefined || isNaN(v)) return "—";
+  if (Math.abs(v) >= 1000) return "$" + v.toLocaleString("en-US", {maximumFractionDigits: 0});
+  return "$" + v.toFixed(2);
+};
+const fmtMoney2 = v => (v === null || v === undefined || isNaN(v)) ? "—" :
+  "$" + v.toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const fmtInt = v => (v === null || v === undefined || isNaN(v)) ? "—" :
+  Math.round(v).toLocaleString();
+const fmtPct = v => (v === null || v === undefined || isNaN(v) || !isFinite(v)) ? "—" :
+  (v * 100).toFixed(2) + "%";
+
+/* ---------- Data filtering ---------- */
+function filterAds() {
+  return DATA.ads.filter(a =>
+    filters.groups.has(a.group) &&
+    filters.systems.has(a.system) &&
+    filters.goals.has(a.goal));
+}
+function filterGeoAll() {
+  return DATA.geo.filter(g => filters.systems.has(g.system));
+}
+function filterGeoWithCountries() {
+  return DATA.geo.filter(g =>
+    filters.systems.has(g.system) &&
+    (filters.countries.size === 0 || filters.countries.has(g.country)));
+}
+
+function sumField(rows, field) {
+  let s = 0;
+  for (const r of rows) s += (+r[field] || 0);
+  return s;
+}
+
+function aggMetrics(rows) {
+  const m = {
+    spend: sumField(rows, "spend"),
+    af_install: sumField(rows, "af_install"),
+    af_login: sumField(rows, "af_login"),
+    af_payers: sumField(rows, "af_payers"),
+    af_revenue: sumField(rows, "af_revenue"),
+    click: sumField(rows, "click"),
+    impr: sumField(rows, "impr"),
+  };
+  m.loginRate = m.af_install ? m.af_login / m.af_install : 0;
+  m.payRate = m.af_install ? m.af_payers / m.af_install : 0;
+  m.roas = m.spend ? m.af_revenue / m.spend : 0;
+  m.arpu = m.af_install ? m.af_revenue / m.af_install : 0;
+  m.cpi = m.af_install ? m.spend / m.af_install : 0;
+  return m;
+}
+
+/* ---------- KPI render ---------- */
+function renderKPI() {
+  let m;
+  if (filters.countries.size > 0) {
+    m = aggMetrics(filterGeoWithCountries());
+  } else {
+    m = aggMetrics(filterAds());
+  }
+  document.getElementById("kpi-spend").textContent = fmtMoney2(m.spend);
+  document.getElementById("kpi-install").textContent = fmtInt(m.af_install);
+  document.getElementById("kpi-login").textContent = fmtInt(m.af_login);
+  document.getElementById("kpi-loginRate").textContent = fmtPct(m.loginRate);
+  document.getElementById("kpi-revenue").textContent = fmtMoney2(m.af_revenue);
+  document.getElementById("kpi-payRate").textContent = fmtPct(m.payRate);
+  document.getElementById("kpi-roas").textContent = fmtPct(m.roas);
+  document.getElementById("kpi-arpu").textContent = fmtMoney2(m.arpu);
+}
+
+/* ---------- Map render ---------- */
+let mapChart;
+function renderMap() {
+  const rows = DATA.geo.filter(g => filters.systems.has(g.system));
+  const byCountry = {};
+  for (const g of rows) {
+    if (!byCountry[g.country]) {
+      byCountry[g.country] = { af_install: 0, af_login: 0, af_payers: 0, af_revenue: 0, spend: 0 };
+    }
+    byCountry[g.country].af_install += +g.af_install || 0;
+    byCountry[g.country].af_login += +g.af_login || 0;
+    byCountry[g.country].af_payers += +g.af_payers || 0;
+    byCountry[g.country].af_revenue += +g.af_revenue || 0;
+    byCountry[g.country].spend += +g.spend || 0;
+  }
+
+  const countryData = Object.entries(byCountry)
+    .filter(([, v]) => (v.af_install || 0) > 0 || (v.spend || 0) > 0)
+    .map(([iso2, v]) => ({
+      name: iso2,
+      displayName: DATA.countryName[iso2] || iso2,
+      code: iso2,
+      value: v.af_install,
+      install: v.af_install,
+      login: v.af_login,
+      payers: v.af_payers,
+      revenue: v.af_revenue,
+      spend: v.spend,
+      roas: v.spend ? v.af_revenue / v.spend : 0,
+      cpi: v.af_install ? v.spend / v.af_install : 0,
+      selected: filters.countries.has(iso2),
+      label: { show: true, fontSize: 10, color: "#555" },
+    }));
+
+  const maxVal = Math.max(...countryData.map(d => d.value), 1);
+
+  mapChart.setOption({
+    tooltip: {
+      trigger: "item",
+      formatter: p => {
+        const d = p.data;
+        if (!d) return `<b>${DATA.countryName[p.name] || p.name}</b><br/><span style="color:#888">(无投放数据)</span>`;
+        return `<b>${d.displayName} (${d.code})</b><br/>
+          花费: ${fmtMoney2(d.spend)}<br/>
+          安装: ${fmtInt(d.install)} (CPI ${fmtMoney2(d.cpi)})<br/>
+          登录: ${fmtInt(d.login)}<br/>
+          付费: ${fmtInt(d.payers)}<br/>
+          收入: ${fmtMoney2(d.revenue)}<br/>
+          ROAS: ${fmtPct(d.roas)}`;
+      }
+    },
+    visualMap: {
+      min: 0, max: maxVal,
+      text: ["多", "少"],
+      realtime: false, calculable: true,
+      inRange: { color: ["#eaf4fc", "#9dc3e6", "#2f5496", "#1f3864"] },
+      left: 10, bottom: 10,
+      textStyle: { fontSize: 11 },
+    },
+    series: [{
+      type: "map",
+      map: "SEA",
+      roam: true,
+      aspectScale: 1,
+      layoutCenter: ["50%", "52%"],
+      layoutSize: "96%",
+      boundingCoords: [[92, 22], [142, -11]],
+      data: countryData,
+      nameProperty: "iso2",
+      itemStyle: { areaColor: "#f0f1f5", borderColor: "#cfd2d8" },
+      label: { show: false },
+      emphasis: {
+        label: { show: true, fontSize: 11, fontWeight: "bold" },
+        itemStyle: { areaColor: "#fbbf24" }
+      },
+      select: {
+        itemStyle: { areaColor: "#f97316", borderColor: "#c2410c" },
+        label: { show: true, fontSize: 11, fontWeight: "bold", color: "#fff" }
+      },
+      selectedMode: "multiple",
+    }]
+  }, true);
+
+  // apply selection state
+  countryData.forEach(d => {
+    if (d.selected) mapChart.dispatchAction({ type: "select", name: d.code });
+  });
+}
+
+/* ---------- Country ROAS list ---------- */
+function renderCountryList() {
+  const wrap = document.getElementById("country-list");
+  const rows = DATA.geo.filter(g => filters.systems.has(g.system));
+  const byC = {};
+  for (const g of rows) {
+    if (!byC[g.country]) byC[g.country] = { spend: 0, af_install: 0, af_revenue: 0 };
+    byC[g.country].spend += +g.spend || 0;
+    byC[g.country].af_install += +g.af_install || 0;
+    byC[g.country].af_revenue += +g.af_revenue || 0;
+  }
+  const list = Object.entries(byC)
+    .filter(([, v]) => v.spend > 0)
+    .map(([c, v]) => ({
+      code: c,
+      spend: v.spend,
+      roas: v.spend ? v.af_revenue / v.spend : 0,
+      install: v.af_install,
+    }))
+    .sort((a, b) => b.roas - a.roas);
+
+  wrap.innerHTML = list.map(d => {
+    const active = filters.countries.has(d.code);
+    const roasCls = d.roas > 0.001 ? "pos" : "neg";
+    const roasStr = d.roas > 0 ? fmtPct(d.roas) : "—";
+    const spendStr = d.spend >= 1000
+      ? "$" + (d.spend/1000).toFixed(1) + "k"
+      : "$" + Math.round(d.spend);
+    return `<span class="country-item ${active ? "active" : ""}" data-country="${d.code}">
+      <span class="ci-code">${d.code}</span>
+      <span class="ci-roas ${roasCls}">${roasStr}</span>
+      <span class="ci-sp">${spendStr}</span>
+    </span>`;
+  }).join("");
+  wrap.querySelectorAll(".country-item").forEach(el => {
+    el.addEventListener("click", () => {
+      const code = el.dataset.country;
+      if (filters.countries.has(code)) {
+        filters.countries.delete(code);
+        mapChart.dispatchAction({ type: "unselect", name: code });
+      } else {
+        filters.countries.add(code);
+      }
+      recompute();
+    });
+  });
+}
+
+/* ---------- Demographics (gender / age) ---------- */
+let demoChart;
+function renderDemo() {
+  if (!DATA.demo || !DATA.demo.length) return;
+
+  if (demoDrill === null) {
+    // 主视图:按性别聚合
+    const byG = {};
+    for (const d of DATA.demo) {
+      if (!byG[d.gender]) byG[d.gender] = { spend: 0, fb_install: 0, click: 0 };
+      byG[d.gender].spend += +d.spend || 0;
+      byG[d.gender].fb_install += +d.fb_install || 0;
+      byG[d.gender].click += +d.click || 0;
+    }
+    const order = ["male", "female", "unknown"];
+    const genders = order.filter(g => byG[g]);
+    const display = { male: "男性", female: "女性", unknown: "未知" };
+    const labels = genders.map(g => display[g] || g);
+
+    demoChart.setOption({
+      tooltip: { trigger: "axis", axisPointer: { type: "shadow" },
+        formatter: p => {
+          const g = genders[p[0].dataIndex];
+          const m = byG[g];
+          return `<b>${display[g]}</b><br/>
+            花费: ${fmtMoney2(m.spend)}<br/>
+            安装(FB): ${fmtInt(m.fb_install)}<br/>
+            点击: ${fmtInt(m.click)}`;
+        } },
+      legend: { top: 8, left: "center", itemGap: 18, textStyle: { fontSize: 11 } },
+      grid: { left: 55, right: 55, top: 50, bottom: 40 },
+      xAxis: { type: "category", data: labels,
+               axisLabel: { fontSize: 12, fontWeight: "500" } },
+      yAxis: [
+        { type: "value",
+          axisLabel: { formatter: v => "$" + v, fontSize: 10, color: "#888" },
+          splitLine: { lineStyle: { color: "#eef0f3" } } },
+        { type: "value",
+          axisLabel: { formatter: v => v >= 1000 ? (v/1000) + "k" : v, fontSize: 10, color: "#888" },
+          splitLine: { show: false } }
+      ],
+      series: [
+        { name: "花费", type: "bar",
+          barWidth: "22%", barGap: "30%",
+          label: { show: true, position: "top", fontSize: 11,
+                   color: "#64748b", fontWeight: 600,
+                   formatter: p => "$" + Math.round(p.value) },
+          itemStyle: { color: "#94a3b8", borderRadius: [4,4,0,0] },
+          data: genders.map(g => +byG[g].spend.toFixed(2)) },
+        { name: "安装(FB)", type: "bar", yAxisIndex: 1,
+          barWidth: "22%",
+          label: { show: true, position: "top", fontSize: 11,
+                   color: "#3b82f6", fontWeight: 600,
+                   formatter: p => fmtInt(p.value) },
+          itemStyle: { color: "#3b82f6", borderRadius: [4,4,0,0] },
+          data: genders.map(g => Math.round(byG[g].fb_install)) },
+      ]
+    }, true);
+  } else {
+    // 下钻:该性别下的年龄分布
+    const rows = DATA.demo.filter(d => d.gender === demoDrill.gender);
+    // fixed age buckets order
+    const ageOrder = ["18-24", "25-34", "35-44", "45-54", "55-64", "65+", "Unknown"];
+    const byA = {};
+    for (const d of rows) {
+      if (!byA[d.age]) byA[d.age] = { spend: 0, fb_install: 0, click: 0 };
+      byA[d.age].spend += +d.spend || 0;
+      byA[d.age].fb_install += +d.fb_install || 0;
+      byA[d.age].click += +d.click || 0;
+    }
+    const ages = ageOrder.filter(a => byA[a] && (byA[a].spend > 0 || byA[a].fb_install > 0));
+
+    demoChart.setOption({
+      tooltip: { trigger: "axis", axisPointer: { type: "shadow" },
+        formatter: p => {
+          const a = ages[p[0].dataIndex];
+          const m = byA[a];
+          return `<b>${a} 岁</b><br/>
+            花费: ${fmtMoney2(m.spend)}<br/>
+            安装(FB): ${fmtInt(m.fb_install)}<br/>
+            点击: ${fmtInt(m.click)}`;
+        } },
+      legend: { top: 8, left: "center", itemGap: 18, textStyle: { fontSize: 11 } },
+      grid: { left: 55, right: 55, top: 50, bottom: 40 },
+      xAxis: { type: "category", data: ages,
+               axisLabel: { fontSize: 11 } },
+      yAxis: [
+        { type: "value",
+          axisLabel: { formatter: v => "$" + v, fontSize: 10, color: "#888" },
+          splitLine: { lineStyle: { color: "#eef0f3" } } },
+        { type: "value",
+          axisLabel: { formatter: v => v >= 1000 ? (v/1000) + "k" : v, fontSize: 10, color: "#888" },
+          splitLine: { show: false } }
+      ],
+      series: [
+        { name: "花费", type: "bar",
+          barWidth: "18%", barGap: "30%",
+          label: { show: true, position: "top", fontSize: 10,
+                   color: "#64748b", fontWeight: 600,
+                   formatter: p => "$" + Math.round(p.value) },
+          itemStyle: { color: "#94a3b8", borderRadius: [4,4,0,0] },
+          data: ages.map(a => +byA[a].spend.toFixed(2)) },
+        { name: "安装(FB)", type: "bar", yAxisIndex: 1,
+          barWidth: "18%",
+          label: { show: true, position: "top", fontSize: 10,
+                   color: "#3b82f6", fontWeight: 600,
+                   formatter: p => fmtInt(p.value) },
+          itemStyle: { color: "#3b82f6", borderRadius: [4,4,0,0] },
+          data: ages.map(a => Math.round(byA[a].fb_install)) },
+      ]
+    }, true);
+  }
+
+  // update breadcrumb
+  const sub = document.getElementById("demo-sub");
+  const arrow = document.getElementById("demo-crumb-arrow");
+  const root = document.getElementById("demo-root");
+  const title = document.getElementById("demo-title");
+  const display = { male: "男性", female: "女性", unknown: "未知" };
+  if (demoDrill) {
+    sub.style.display = "inline";
+    sub.textContent = display[demoDrill.gender] + " 年龄分布";
+    sub.classList.add("active");
+    root.classList.remove("active");
+    arrow.style.display = "inline";
+    title.textContent = "年龄分布 · " + display[demoDrill.gender] + " · FB 口径";
+  } else {
+    sub.style.display = "none";
+    arrow.style.display = "none";
+    root.classList.add("active");
+    title.textContent = "性别分布 · FB 口径";
+  }
+}
+
+/* ---------- System bar ---------- */
+let systemChart;
+function renderSystemBar() {
+  const rows = filterAds();
+  const byOS = { "Android": { spend: 0, install: 0, revenue: 0 },
+                 "iOS": { spend: 0, install: 0, revenue: 0 } };
+  for (const r of rows) {
+    if (byOS[r.system]) {
+      byOS[r.system].spend += +r.spend || 0;
+      byOS[r.system].install += +r.af_install || 0;
+      byOS[r.system].revenue += +r.af_revenue || 0;
+    }
+  }
+  const systems = ["Android", "iOS"];
+  const fmtBarMoney = v => v >= 1000 ? "$" + (v/1000).toFixed(1) + "k" : "$" + Math.round(v);
+  const fmtBarInt = v => v >= 1000 ? (v/1000).toFixed(1) + "k" : Math.round(v);
+  systemChart.setOption({
+    tooltip: { trigger: "axis", axisPointer: { type: "shadow" },
+      formatter: p => {
+        const os = p[0].name;
+        const d = byOS[os];
+        const cpi = d.install ? d.spend / d.install : 0;
+        const roas = d.spend ? d.revenue / d.spend : 0;
+        return `<b>${os}</b><br/>
+          花费: ${fmtMoney2(d.spend)}<br/>
+          安装: ${fmtInt(d.install)} (CPI ${fmtMoney2(cpi)})<br/>
+          收入: ${fmtMoney2(d.revenue)} (ROAS ${fmtPct(roas)})`;
+      }
+    },
+    legend: { top: 8, left: "center", textStyle: { fontSize: 12 },
+              itemWidth: 14, itemHeight: 10, itemGap: 18 },
+    grid: { left: 55, right: 55, top: 55, bottom: 35 },
+    xAxis: { type: "category", data: systems,
+             axisLabel: { fontSize: 12, fontWeight: "500" },
+             axisLine: { lineStyle: { color: "#d1d5db" } } },
+    yAxis: [
+      { type: "value",
+        axisLabel: { formatter: v => "$" + v, fontSize: 10, color: "#888" },
+        splitLine: { lineStyle: { color: "#eef0f3" } } },
+      { type: "value",
+        axisLabel: { formatter: v => v >= 1000 ? (v/1000) + "k" : v, fontSize: 10, color: "#888" },
+        splitLine: { show: false } }
+    ],
+    series: [
+      { name: "花费", type: "bar",
+        barWidth: "13%", barGap: "35%", barCategoryGap: "45%",
+        label: { show: true, position: "top", fontSize: 11,
+                 color: "#64748b", fontWeight: 600,
+                 formatter: p => fmtBarMoney(+p.value) },
+        itemStyle: { color: "#94a3b8", borderRadius: [4, 4, 0, 0] },
+        data: systems.map(s => +byOS[s].spend.toFixed(2)) },
+      { name: "收入", type: "bar",
+        barWidth: "13%",
+        label: { show: true, position: "top", fontSize: 11,
+                 color: "#10b981", fontWeight: 600,
+                 formatter: p => fmtBarMoney(+p.value) },
+        itemStyle: { color: "#10b981", borderRadius: [4, 4, 0, 0] },
+        data: systems.map(s => +byOS[s].revenue.toFixed(2)) },
+      { name: "安装", type: "bar", yAxisIndex: 1,
+        barWidth: "13%",
+        label: { show: true, position: "top", fontSize: 11,
+                 color: "#3b82f6", fontWeight: 600,
+                 formatter: p => fmtBarInt(+p.value) },
+        itemStyle: { color: "#3b82f6", borderRadius: [4, 4, 0, 0] },
+        data: systems.map(s => Math.round(byOS[s].install)) },
+    ]
+  }, true);
+}
+
+/* ---------- Goal pie (扇区按花费加权,label 随指标切换) ---------- */
+let goalChart;
+function renderGoalPie() {
+  const rows = filterAds();
+  const byGoal = {};
+  for (const r of rows) {
+    if (!byGoal[r.goal]) byGoal[r.goal] = { spend: 0, af_install: 0, af_revenue: 0 };
+    byGoal[r.goal].spend += +r.spend || 0;
+    byGoal[r.goal].af_install += +r.af_install || 0;
+    byGoal[r.goal].af_revenue += +r.af_revenue || 0;
+  }
+  // compute derived metrics
+  for (const k in byGoal) {
+    const m = byGoal[k];
+    m.cpi = m.af_install ? m.spend / m.af_install : 0;
+    m.roas = m.spend ? m.af_revenue / m.spend : 0;
+  }
+
+  const isRatio = (pieMetric === "cpi" || pieMetric === "roas");
+  // 对 ratio 指标,扇区大小用 spend;对累加指标,扇区用自己
+  const sizeField = isRatio ? "spend" : pieMetric;
+  const metricLabel = { spend: "花费", af_revenue: "收入",
+                        af_install: "安装", cpi: "CPI", roas: "ROAS" }[pieMetric];
+
+  const data = Object.entries(byGoal)
+    .map(([g, m]) => ({ name: g, value: +m[sizeField], metric: m }))
+    .filter(d => d.value > 0)
+    .sort((a,b) => b.value - a.value);
+
+  const palette = {
+    "MAI": "#64748b", "AEO": "#0ea5e9",
+    "MAI-Retargeting": "#a78bfa", "其他": "#94a3b8",
+  };
+
+  const fmtMetric = (metric) => {
+    if (pieMetric === "cpi") return fmtMoney2(metric.cpi);
+    if (pieMetric === "roas") return fmtPct(metric.roas);
+    if (pieMetric === "af_install") return fmtInt(metric.af_install);
+    if (pieMetric === "spend") return fmtMoney2(metric.spend);
+    if (pieMetric === "af_revenue") return fmtMoney2(metric.af_revenue);
+  };
+
+  goalChart.setOption({
+    tooltip: { trigger: "item",
+      formatter: p => {
+        const m = p.data.metric;
+        let info;
+        if (isRatio) {
+          info = `${metricLabel}: <b>${fmtMetric(m)}</b><br/>
+            花费: ${fmtMoney2(m.spend)} (占 ${p.percent}%)<br/>
+            安装: ${fmtInt(m.af_install)} | 收入: ${fmtMoney2(m.af_revenue)}`;
+        } else {
+          info = `${metricLabel}: <b>${fmtMetric(m)}</b> (${p.percent}%)<br/>
+            CPI: ${fmtMoney2(m.cpi)} | ROAS: ${fmtPct(m.roas)}`;
+        }
+        return `<b>${p.name}</b><br/>${info}`;
+      } },
+    legend: { bottom: 0, textStyle: { fontSize: 11 } },
+    series: [{
+      type: "pie", radius: ["40%", "70%"],
+      center: ["50%", "45%"],
+      label: {
+        formatter: p => isRatio
+          ? `${p.name}\n${fmtMetric(p.data.metric)}`
+          : `${p.name}\n${p.percent}%`,
+        fontSize: 11,
+      },
+      data: data.map(d => ({
+        ...d,
+        itemStyle: { color: palette[d.name] || "#ccc" }
+      }))
+    }]
+  }, true);
+}
+
+/* ---------- Daily line ---------- */
+let dailyChart;
+function renderDailyLine() {
+  const rows = DATA.daily.filter(d => filters.systems.has(d.system));
+  const dates = [...new Set(rows.map(r => r.date))].sort();
+  const systems = ["Android", "iOS"].filter(s => filters.systems.has(s));
+  const osColor = { "Android": "#43a047", "iOS": "#1e88e5" };
+
+  const series = [];
+  for (const s of systems) {
+    const installData = dates.map(d => {
+      const r = rows.find(x => x.system === s && x.date === d);
+      return r ? Math.round(+r.af_install || 0) : 0;
+    });
+    const revenueData = dates.map(d => {
+      const r = rows.find(x => x.system === s && x.date === d);
+      return r ? +(+r.af_revenue || 0).toFixed(2) : 0;
+    });
+    series.push({
+      name: s + " 安装", type: "bar", yAxisIndex: 0,
+      data: installData,
+      itemStyle: { color: osColor[s], opacity: 0.5 }
+    });
+    series.push({
+      name: s + " 收入", type: "line", yAxisIndex: 1,
+      data: revenueData, smooth: true, symbol: "circle", symbolSize: 6,
+      itemStyle: { color: osColor[s] },
+      lineStyle: { color: osColor[s], width: 2.5 }
+    });
+  }
+
+  dailyChart.setOption({
+    tooltip: { trigger: "axis",
+      formatter: params => {
+        const lines = ["<b>" + params[0].axisValue + "</b>"];
+        for (const p of params) {
+          const v = p.seriesName.includes("收入") ? fmtMoney2(p.value) : fmtInt(p.value);
+          lines.push(`${p.marker} ${p.seriesName}: ${v}`);
+        }
+        return lines.join("<br/>");
+      } },
+    legend: { top: 8, left: "center", textStyle: { fontSize: 11 }, itemGap: 14 },
+    grid: { left: 55, right: 55, top: 45, bottom: 30 },
+    xAxis: { type: "category", data: dates,
+             axisLabel: { fontSize: 10, color: "#888" },
+             axisLine: { lineStyle: { color: "#d1d5db" } } },
+    yAxis: [
+      { type: "value",
+        axisLabel: { formatter: v => v >= 1000 ? (v/1000) + "k" : v,
+                     fontSize: 10, color: "#888" },
+        splitLine: { lineStyle: { color: "#eef0f3" } } },
+      { type: "value",
+        axisLabel: { formatter: v => "$" + v, fontSize: 10, color: "#888" },
+        splitLine: { show: false } }
+    ],
+    series
+  }, true);
+}
+
+/* ---------- Tables ---------- */
+function renderTable() {
+  const wrap = document.getElementById("table-wrap");
+  let html = "";
+  if (currentTab === "campaign-top") {
+    const rows = filterAds();
+    const byCamp = {};
+    for (const r of rows) {
+      const key = r.campaign;
+      if (!byCamp[key]) byCamp[key] = {
+        campaign: r.campaign, campaignShort: r.campaignShort,
+        group: r.group, system: r.system, goal: r.goal,
+        spend: 0, af_install: 0, af_payers: 0, af_revenue: 0 };
+      byCamp[key].spend += +r.spend || 0;
+      byCamp[key].af_install += +r.af_install || 0;
+      byCamp[key].af_payers += +r.af_payers || 0;
+      byCamp[key].af_revenue += +r.af_revenue || 0;
+    }
+    const list = Object.values(byCamp).sort((a,b) => b.spend - a.spend).slice(0, 10);
+    html = tableHTML(list, "campaign");
+  } else if (currentTab === "creative-top") {
+    const rows = filterAds().filter(r => +r.spend >= 10);
+    const list = rows.slice().sort((a,b) => b.spend - a.spend).slice(0, 10);
+    html = tableHTML(list, "creative");
+  } else if (currentTab === "high-roas") {
+    const rows = filterAds().filter(r => +r.spend >= 30 && +r.af_revenue > 0);
+    rows.forEach(r => r._roas = r.spend ? r.af_revenue / r.spend : 0);
+    const list = rows.sort((a,b) => b._roas - a._roas).slice(0, 10);
+    html = tableHTML(list, "creative");
+  } else if (currentTab === "low-eff") {
+    const rows = filterAds().filter(r => +r.spend >= 30);
+    rows.forEach(r => r._roas = r.spend ? r.af_revenue / r.spend : 0);
+    const list = rows.sort((a,b) => a._roas - b._roas).slice(0, 10);
+    html = tableHTML(list, "creative");
+  } else if (currentTab === "country-all") {
+    const rows = filterGeoAll();
+    const byC = {};
+    for (const r of rows) {
+      const key = r.country;
+      if (!byC[key]) byC[key] = {
+        country: r.country, label: DATA.countryName[r.country] || r.country,
+        spend: 0, af_install: 0, af_payers: 0, af_revenue: 0 };
+      byC[key].spend += +r.spend || 0;
+      byC[key].af_install += +r.af_install || 0;
+      byC[key].af_payers += +r.af_payers || 0;
+      byC[key].af_revenue += +r.af_revenue || 0;
+    }
+    const list = Object.values(byC).sort((a,b) => b.spend - a.spend);
+    html = tableHTMLCountry(list);
+  }
+  wrap.innerHTML = html;
+}
+
+function tableHTML(list, kind) {
+  let h = `<table><thead><tr>
+    <th>#</th>
+    <th>${kind === "campaign" ? "系列" : "系列 / 素材"}</th>
+    <th>组别</th>
+    <th>系统</th>
+    <th>目标</th>
+    <th class="num">花费</th>
+    <th class="num">安装</th>
+    <th class="num">CPI</th>
+    <th class="num">付费</th>
+    <th class="num">收入</th>
+    <th class="num">ROAS</th>
+  </tr></thead><tbody>`;
+  list.forEach((r, i) => {
+    const cpi = r.af_install ? r.spend / r.af_install : 0;
+    const roas = r.spend ? r.af_revenue / r.spend : 0;
+    const main = kind === "campaign"
+      ? escapeHtml(r.campaignShort || r.campaign)
+      : `<div>${escapeHtml(r.campaignShort)}</div><div style="color:#888; font-size:11px;">${escapeHtml(r.ad || "")}</div>`;
+    h += `<tr>
+      <td>${i+1}</td>
+      <td>${main}</td>
+      <td><span class="tag tag-${r.group}">${r.group}</span></td>
+      <td><span class="tag tag-${r.system.toLowerCase()}">${r.system}</span></td>
+      <td>${r.goal}</td>
+      <td class="num">${fmtMoney2(r.spend)}</td>
+      <td class="num">${fmtInt(r.af_install)}</td>
+      <td class="num">${fmtMoney2(cpi)}</td>
+      <td class="num">${fmtInt(r.af_payers)}</td>
+      <td class="num">${fmtMoney2(r.af_revenue)}</td>
+      <td class="num">${fmtPct(roas)}</td>
+    </tr>`;
+  });
+  h += "</tbody></table>";
+  return h;
+}
+
+function tableHTMLCountry(list) {
+  let h = `<table><thead><tr>
+    <th>#</th>
+    <th>国家</th>
+    <th class="num">花费</th>
+    <th class="num">安装</th>
+    <th class="num">CPI</th>
+    <th class="num">付费人数</th>
+    <th class="num">收入</th>
+    <th class="num">ROAS</th>
+  </tr></thead><tbody>`;
+  list.forEach((r, i) => {
+    const cpi = r.af_install ? r.spend / r.af_install : 0;
+    const roas = r.spend ? r.af_revenue / r.spend : 0;
+    h += `<tr>
+      <td>${i+1}</td>
+      <td><b>${r.country}</b> <span style="color:#888">${escapeHtml(r.label)}</span></td>
+      <td class="num">${fmtMoney2(r.spend)}</td>
+      <td class="num">${fmtInt(r.af_install)}</td>
+      <td class="num">${fmtMoney2(cpi)}</td>
+      <td class="num">${fmtInt(r.af_payers)}</td>
+      <td class="num">${fmtMoney2(r.af_revenue)}</td>
+      <td class="num">${fmtPct(roas)}</td>
+    </tr>`;
+  });
+  h += "</tbody></table>";
+  return h;
+}
+
+function escapeHtml(s) {
+  if (s === null || s === undefined) return "";
+  return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]));
+}
+
+/* ---------- Country chip update ---------- */
+function renderCountryChips() {
+  const wrap = document.getElementById("country-filter");
+  const chipWrap = document.getElementById("country-chips");
+  if (filters.countries.size === 0) {
+    wrap.style.display = "none";
+    chipWrap.innerHTML = "";
+    return;
+  }
+  wrap.style.display = "flex";
+  chipWrap.innerHTML = [...filters.countries].map(c =>
+    `<span class="chip active" data-remove-country="${c}">${c} ${DATA.countryName[c] || ""} ✕</span>`
+  ).join("");
+  chipWrap.querySelectorAll("[data-remove-country]").forEach(el => {
+    el.addEventListener("click", () => {
+      const code = el.dataset.removeCountry;
+      filters.countries.delete(code);
+      mapChart.dispatchAction({ type: "unselect", name: code });
+      recompute();
+    });
+  });
+}
+
+/* ---------- Main recompute ---------- */
+function recompute() {
+  renderKPI();
+  renderMap();
+  renderCountryList();
+  renderSystemBar();
+  renderGoalPie();
+  renderDailyLine();
+  renderDemo();
+  renderTable();
+  renderCountryChips();
+}
+
+/* ---------- Init ---------- */
+function init() {
+  echarts.registerMap("SEA", GEOJSON);
+
+  // Hide goal chips with zero spend
+  const goalSpend = {};
+  for (const a of DATA.ads) goalSpend[a.goal] = (goalSpend[a.goal] || 0) + (+a.spend || 0);
+  document.querySelectorAll(".chip[data-dim='goals']").forEach(chip => {
+    const val = chip.dataset.val;
+    if (!goalSpend[val] || goalSpend[val] < 0.01) {
+      chip.style.display = "none";
+      filters.goals.delete(val);
+    }
+  });
+
+  mapChart = echarts.init(document.getElementById("chart-map"));
+  systemChart = echarts.init(document.getElementById("chart-system"));
+  goalChart = echarts.init(document.getElementById("chart-goal"));
+  dailyChart = echarts.init(document.getElementById("chart-daily"));
+  if (DATA.demo && DATA.demo.length) {
+    demoChart = echarts.init(document.getElementById("chart-demo"));
+    demoChart.on("click", params => {
+      if (demoDrill !== null) return;  // 已经在下钻了
+      const gmap = { "男性": "male", "女性": "female", "未知": "unknown" };
+      const gender = gmap[params.name];
+      if (gender) {
+        demoDrill = { gender };
+        renderDemo();
+      }
+    });
+    document.getElementById("demo-root").addEventListener("click", () => {
+      demoDrill = null;
+      renderDemo();
+    });
+  }
+
+  // Filter chip clicks
+  document.querySelectorAll(".chip[data-dim]").forEach(chip => {
+    chip.addEventListener("click", () => {
+      const dim = chip.dataset.dim;
+      const val = chip.dataset.val;
+      if (filters[dim].has(val)) {
+        if (filters[dim].size > 1) {
+          filters[dim].delete(val);
+          chip.classList.remove("active");
+        }
+      } else {
+        filters[dim].add(val);
+        chip.classList.add("active");
+      }
+      recompute();
+    });
+  });
+
+  // Map click
+  mapChart.on("click", params => {
+    if (!params.data || !params.data.code) return;
+    const code = params.data.code;
+    if (filters.countries.has(code)) {
+      filters.countries.delete(code);
+      mapChart.dispatchAction({ type: "unselect", name: code });
+    } else {
+      filters.countries.add(code);
+    }
+    recompute();
+  });
+
+  // Bar system click
+  systemChart.on("click", params => {
+    const s = params.name;
+    if (!["Android", "iOS"].includes(s)) return;
+    filters.systems = new Set([s]);
+    document.querySelectorAll(".chip[data-dim='systems']").forEach(c => {
+      c.classList.toggle("active", c.dataset.val === s);
+    });
+    recompute();
+  });
+
+  // Goal pie click
+  goalChart.on("click", params => {
+    const g = params.name;
+    filters.goals = new Set([g]);
+    document.querySelectorAll(".chip[data-dim='goals']").forEach(c => {
+      c.classList.toggle("active", c.dataset.val === g);
+    });
+    recompute();
+  });
+
+  // Pie metric select
+  document.getElementById("pie-metric").addEventListener("change", e => {
+    pieMetric = e.target.value;
+    renderGoalPie();
+  });
+
+  // Tabs
+  document.querySelectorAll(".tab").forEach(t => {
+    t.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+      t.classList.add("active");
+      currentTab = t.dataset.tab;
+      renderTable();
+    });
+  });
+
+  // Reset
+  document.getElementById("btn-reset").addEventListener("click", () => {
+    filters.groups = new Set(ALL_GROUPS);
+    filters.systems = new Set(ALL_SYSTEMS);
+    filters.goals = new Set(ALL_GOALS);
+    filters.countries.forEach(c => mapChart.dispatchAction({ type: "unselect", name: c }));
+    filters.countries = new Set();
+    document.querySelectorAll(".chip[data-dim]").forEach(c => c.classList.add("active"));
+    recompute();
+  });
+
+  // Resize
+  window.addEventListener("resize", () => {
+    mapChart.resize();
+    systemChart.resize();
+    goalChart.resize();
+    dailyChart.resize();
+    if (demoChart) demoChart.resize();
+  });
+
+  recompute();
+}
+
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>

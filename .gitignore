@@ -1,0 +1,14 @@
+facebook/
+*.csv
+*.xlsx
+投放看板.html
+投放分析报告*.md
+分系列数据.md
+分素材数据.md
+预算执行概况.md
+
+__pycache__/
+*.pyc
+.venv/
+.env
+.DS_Store
